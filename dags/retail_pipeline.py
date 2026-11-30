@@ -96,8 +96,23 @@ def retail_pipeline():
         finally:
             con.close()
 
+    @task
+    def export_csv() -> str:
+        """Write dw.mart_monthly_revenue to data/export/monthly_revenue.csv."""
+        import duckdb
+
+        out = LAB_HOME / "data" / "export" / "monthly_revenue.csv"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        con = duckdb.connect(str(DB_PATH), read_only=True)   # read-only: no clash with writers
+        try:
+            con.execute(f"COPY dw.mart_monthly_revenue TO '{out}' (HEADER, DELIMITER ',')")
+        finally:
+            con.close()
+        print(f"Exported to {out}")
+        return str(out)
+
     loaded = extract_load(check_source_files())
-    loaded >> dbt_run >> dbt_test >> report()
+    loaded >> dbt_run >> dbt_test >> report() >> export_csv()
 
 
 retail_pipeline()
